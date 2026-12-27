@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User workspace preferences and display info isolated per authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "accent": { "type": "string", "enum": ["emerald", "blue", "violet", "rose", "orange", "red"] },
+        "defaultModel": { "type": "string", "enum": ["gemini-helium", "gemini-3.8-flash", "gemini-4-hydrogen", "gemini-3.5-flash-lite", "deepseek-v4-pro", "qwen4-max", "glm-5.4", "kimi-k3.1-pro", "minimax-m4", "ling-3.2-air", "qwen3.6-plus", "DeepSeek-V4.1-Flash-1214", "openrouter/free"] },
+        "agentRouting": { "type": "object", "description": "Optional per-role model and thinkingLevel routing for writer, architect, and reviewer." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "theme", "accent", "defaultModel", "createdAt", "updatedAt"]
+    },
+    "Novel": {
+      "title": "Novel",
+      "description": "Master document for a novel project, pitch book, volume index, and style linkage.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "workMode": { "type": "string", "enum": ["long_novel", "short_story", "interactive_script"] },
+        "channel": { "type": "string", "enum": ["男频", "女频", "通用"] },
+        "categoryLine": { "type": "string", "maxLength": 120 },
+        "genres": { "type": "array", "description": "Up to 8 genre tags." },
+        "tags": { "type": "array", "description": "Up to 16 feature tags." },
+        "platform": { "type": "string", "maxLength": 40 },
+        "targetWordCountWan": { "type": "number" },
+        "tagline": { "type": "string", "maxLength": 300 },
+        "synopsis": { "type": "string", "maxLength": 4000 },
+        "goldenFinger": { "type": "string", "maxLength": 2000 },
+        "coreConflict": { "type": "string", "maxLength": 3000 },
+        "worldRules": { "type": "string", "maxLength": 4000 },
+        "powerHierarchy": { "type": "string", "maxLength": 4000 },
+        "protagonistProfile": { "type": "object", "description": "Appearance, identity, and upgradePath." },
+        "styleStandard": { "type": "object", "description": "Narrative, sentenceStyle, dialogueRatio, twistDensity." },
+        "masterOutline": { "type": "string", "maxLength": 40000 },
+        "fusionCardId": { "type": "string", "maxLength": 128 },
+        "volumes": { "type": "array", "description": "Volume metadata list (max 100 volumes)." },
+        "totalWords": { "type": "number" },
+        "chapterCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "channel", "platform", "genres", "tags", "volumes", "createdAt", "updatedAt"]
+    },
+    "Chapter": {
+      "title": "Chapter",
+      "description": "Individual chapter outline, prose content, and summary stored under a novel.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "novelId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "volumeId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chapterNumber": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "outline": { "type": "string", "maxLength": 12000 },
+        "content": { "type": "string", "maxLength": 120000 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["outline", "draft", "revised", "done"] },
+        "wordCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "novelId", "volumeId", "chapterNumber", "title", "status", "createdAt", "updatedAt"]
+    },
+    "BibleEntry": {
+      "title": "BibleEntry",
+      "description": "Structured world-building and foreshadowing entry under a novel.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "novelId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["worldview", "character", "foreshadow", "location", "item", "event"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 6000 },
+        "status": { "type": "string", "maxLength": 120 },
+        "firstChapter": { "type": "integer" },
+        "targetPayoff": { "type": "string", "maxLength": 200 },
+        "resolved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "novelId", "category", "name", "description", "resolved", "createdAt", "updatedAt"]
+    },
+    "WritingNote": {
+      "title": "WritingNote",
+      "description": "Author scratchpad notes and chapter snapshot records.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "novelId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "content": { "type": "string", "maxLength": 40000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "novelId", "title", "content", "createdAt", "updatedAt"]
+    },
+    "FusionCard": {
+      "title": "FusionCard",
+      "description": "Multi-book style fusion recipe owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "books": { "type": "array", "description": "Up to 5 reference book items." },
+        "summary": { "type": "string", "maxLength": 3000 },
+        "pacing": { "type": "string", "maxLength": 1500 },
+        "sentenceStyle": { "type": "string", "maxLength": 1500 },
+        "emotionalHook": { "type": "string", "maxLength": 1500 },
+        "characterTension": { "type": "string", "maxLength": 1500 },
+        "conflictPattern": { "type": "string", "maxLength": 1500 },
+        "bannedCliches": { "type": "array", "description": "Up to 30 banned cliche phrases." },
+        "promptDirective": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "books", "summary", "promptDirective", "bannedCliches", "createdAt", "updatedAt"]
+    },
+    "PromptTemplate": {
+      "title": "PromptTemplate",
+      "description": "User custom prompt template with variable switches and word bounds.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "scene": { "type": "string", "enum": ["golden_opening", "master_outline", "batch_outline", "continue", "polish", "review", "deconstruct"] },
+        "description": { "type": "string", "maxLength": 1000 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "variables": { "type": "array", "description": "Up to 16 variable toggle maps." },
+        "wordMin": { "type": "integer" },
+        "wordMax": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "scene", "content", "variables", "createdAt", "updatedAt"]
+    },
+    "ReferenceBook": {
+      "title": "ReferenceBook",
+      "description": "User personal reference book card imported from TXT or generated by AI.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "channel": { "type": "string", "enum": ["男频", "女频", "通用"] },
+        "genre": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "traits": { "type": "string", "maxLength": 1200 },
+        "excerpt": { "type": "string", "maxLength": 8000 },
+        "structureTags": { "type": "array", "description": "Up to 12 structure tag strings." },
+        "source": { "type": "string", "enum": ["builtin", "txt", "ai", "manual"] },
+        "wordCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "channel", "genre", "traits", "excerpt", "source", "createdAt", "updatedAt"]
+    },
+    "WritingSkill": {
+      "title": "WritingSkill",
+      "description": "User custom stackable writing skill module.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "stage": { "type": "string", "enum": ["worldview", "outline", "opening", "character", "plot", "dialogue", "polish", "script"] },
+        "description": { "type": "string", "maxLength": 600 },
+        "instruction": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "stage", "description", "instruction", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user workspace settings and UI preferences."
+    },
+    "/novels/{novelId}": {
+      "schema": { "$ref": "#/entities/Novel" },
+      "description": "Top-level novel pitch book and metadata owned by request.auth.uid."
+    },
+    "/novels/{novelId}/chapters/{chapterId}": {
+      "schema": { "$ref": "#/entities/Chapter" },
+      "description": "Chapters subcollection gated by parent novel ownership."
+    },
+    "/novels/{novelId}/bible/{entryId}": {
+      "schema": { "$ref": "#/entities/BibleEntry" },
+      "description": "6-category world bible and foreshadowing subcollection gated by parent novel ownership."
+    },
+    "/novels/{novelId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/WritingNote" },
+      "description": "Author writing notes and snapshots subcollection gated by parent novel ownership."
+    },
+    "/fusionCards/{cardId}": {
+      "schema": { "$ref": "#/entities/FusionCard" },
+      "description": "User reusable multi-book fusion style cards."
+    },
+    "/promptTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/PromptTemplate" },
+      "description": "User custom prompt templates."
+    },
+    "/referenceBooks/{refId}": {
+      "schema": { "$ref": "#/entities/ReferenceBook" },
+      "description": "User personal reference cards (TXT imports, AI generated cards, manual entries)."
+    },
+    "/writingSkills/{skillId}": {
+      "schema": { "$ref": "#/entities/WritingSkill" },
+      "description": "User custom stackable writing skills."
+    }
+  }
+}

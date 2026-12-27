@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN" data-accent="emerald">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>墨枢工坊 · 多题材多书融合 AI 小说创作工作台</title>
+    <meta name="description" content="多题材、多书融合的 AI 长篇网文创作工作台，支持参考书风格拆解混搭、分层大纲、动态设定库防崩盘、流式写作、去 AI 味润色与短剧分镜脚本转换。" />
+    <meta property="og:title" content="墨枢工坊 · 多题材多书融合 AI 小说创作工作台" />
+    <meta property="og:description" content="多题材、多书融合的 AI 长篇网文创作工作台，支持参考书风格拆解混搭、分层大纲、动态设定库防崩盘、流式写作、去 AI 味润色与短剧分镜脚本转换。" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#faf8f4" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('moshu::theme') || 'light';
+          var a = localStorage.getItem('moshu::accent') || 'emerald';
+          var bg = localStorage.getItem('moshu::reading_bg') || 'default';
+          var inten = parseInt(localStorage.getItem('moshu::reading_bg_intensity') || '100', 10);
+          if (!isFinite(inten)) inten = 100;
+          inten = Math.max(40, Math.min(150, inten));
+          var tex = localStorage.getItem('moshu::paper_texture') || 'none';
+          var str = localStorage.getItem('moshu::texture_strength') || 'medium';
+          var h = document.documentElement;
+          h.setAttribute('data-accent', a);
+          h.setAttribute('data-reading-bg', bg);
+          h.style.setProperty('--rbg-intensity', String(inten));
+          h.setAttribute('data-paper-texture', tex);
+          h.setAttribute('data-texture-strength', str);
+          if (t === 'dark') {
+            h.classList.add('dark');
+            var m = document.querySelector('meta[name="theme-color"]');
+            if (m) m.setAttribute('content', '#0f1214');
+          } else {
+            h.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

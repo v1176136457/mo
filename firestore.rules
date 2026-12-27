@@ -1,0 +1,451 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringListBounded(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || (arr[0] is string && arr[arr.size() - 1] is string));
+    }
+
+    function isValidModelId(id) {
+      return id is string && id in [
+        'gemini-helium',
+        'gemini-3.8-flash',
+        'gemini-4-hydrogen',
+        'gemini-3.5-flash-lite',
+        'deepseek-v4-pro',
+        'qwen4-max',
+        'glm-5.4',
+        'kimi-k3.1-pro',
+        'minimax-m4',
+        'ling-3.2-air',
+        'qwen3.6-plus',
+        'DeepSeek-V4.1-Flash-1214',
+        'openrouter/free'
+      ];
+    }
+
+    function isValidThinkingLevel(lvl) {
+      return lvl is string && lvl in ['auto', 'minimal', 'low', 'medium', 'high'];
+    }
+
+    function isValidAgentRouteEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['model', 'thinkingLevel'])
+        && entry.keys().hasOnly(['model', 'thinkingLevel'])
+        && isValidModelId(entry.model)
+        && isValidThinkingLevel(entry.thinkingLevel);
+    }
+
+    function isValidAgentRouting(routing) {
+      return routing is map
+        && routing.keys().hasAll(['writer', 'architect', 'reviewer'])
+        && routing.keys().hasOnly(['writer', 'architect', 'reviewer'])
+        && isValidAgentRouteEntry(routing.writer)
+        && isValidAgentRouteEntry(routing.architect)
+        && isValidAgentRouteEntry(routing.reviewer);
+    }
+
+    function isNovelOwner(novelId) {
+      return exists(/databases/$(database)/documents/novels/$(novelId))
+        && get(/databases/$(database)/documents/novels/$(novelId)).data.ownerId == request.auth.uid;
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && (!('displayName' in data) || isBoundedString(data.displayName, 0, 100))
+        && data.theme in ['light', 'dark']
+        && data.accent in ['emerald', 'blue', 'violet', 'rose', 'orange', 'red']
+        && isValidModelId(data.defaultModel)
+        && (!('agentRouting' in data) || isValidAgentRouting(data.agentRouting))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNovel(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 160)
+        && (!('workMode' in data) || data.workMode in ['long_novel', 'short_story', 'interactive_script'])
+        && data.channel in ['男频', '女频', '通用']
+        && isBoundedString(data.platform, 1, 40)
+        && isStringListBounded(data.genres, 8)
+        && isStringListBounded(data.tags, 16)
+        && data.volumes is list
+        && data.volumes.size() <= 100
+        && (!('categoryLine' in data) || isBoundedString(data.categoryLine, 0, 120))
+        && (!('targetWordCountWan' in data) || (data.targetWordCountWan is number && data.targetWordCountWan >= 0.1 && data.targetWordCountWan <= 10000))
+        && (!('tagline' in data) || isBoundedString(data.tagline, 0, 300))
+        && (!('synopsis' in data) || isBoundedString(data.synopsis, 0, 4000))
+        && (!('goldenFinger' in data) || isBoundedString(data.goldenFinger, 0, 2000))
+        && (!('coreConflict' in data) || isBoundedString(data.coreConflict, 0, 3000))
+        && (!('worldRules' in data) || isBoundedString(data.worldRules, 0, 4000))
+        && (!('powerHierarchy' in data) || isBoundedString(data.powerHierarchy, 0, 4000))
+        && (!('protagonistProfile' in data) || data.protagonistProfile is map)
+        && (!('styleStandard' in data) || data.styleStandard is map)
+        && (!('masterOutline' in data) || isBoundedString(data.masterOutline, 0, 40000))
+        && (!('fusionCardId' in data) || data.fusionCardId == null || isBoundedString(data.fusionCardId, 1, 128))
+        && (!('totalWords' in data) || (data.totalWords is number && data.totalWords >= 0))
+        && (!('chapterCount' in data) || (data.chapterCount is number && data.chapterCount >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChapter(data, novelId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.novelId is string
+        && data.novelId == novelId
+        && isValidId(data.volumeId)
+        && data.chapterNumber is int
+        && data.chapterNumber >= 1
+        && data.chapterNumber <= 50000
+        && isBoundedString(data.title, 1, 180)
+        && (!('outline' in data) || isBoundedString(data.outline, 0, 12000))
+        && (!('content' in data) || isBoundedString(data.content, 0, 120000))
+        && (!('summary' in data) || isBoundedString(data.summary, 0, 2000))
+        && data.status in ['outline', 'draft', 'revised', 'done']
+        && (!('wordCount' in data) || (data.wordCount is int && data.wordCount >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBibleEntry(data, novelId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.novelId is string
+        && data.novelId == novelId
+        && data.category in ['worldview', 'character', 'foreshadow', 'location', 'item', 'event']
+        && isBoundedString(data.name, 1, 160)
+        && isBoundedString(data.description, 0, 6000)
+        && (!('status' in data) || isBoundedString(data.status, 0, 120))
+        && (!('firstChapter' in data) || (data.firstChapter is int && data.firstChapter >= 1))
+        && (!('targetPayoff' in data) || isBoundedString(data.targetPayoff, 0, 200))
+        && data.resolved is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWritingNote(data, novelId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.novelId is string
+        && data.novelId == novelId
+        && isBoundedString(data.title, 1, 180)
+        && isBoundedString(data.content, 0, 40000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFusionCard(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 160)
+        && data.books is list
+        && data.books.size() >= 1
+        && data.books.size() <= 5
+        && isBoundedString(data.summary, 0, 3000)
+        && (!('pacing' in data) || isBoundedString(data.pacing, 0, 1500))
+        && (!('sentenceStyle' in data) || isBoundedString(data.sentenceStyle, 0, 1500))
+        && (!('emotionalHook' in data) || isBoundedString(data.emotionalHook, 0, 1500))
+        && (!('characterTension' in data) || isBoundedString(data.characterTension, 0, 1500))
+        && (!('conflictPattern' in data) || isBoundedString(data.conflictPattern, 0, 1500))
+        && isStringListBounded(data.bannedCliches, 30)
+        && isBoundedString(data.promptDirective, 0, 4000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPromptTemplate(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 120)
+        && data.scene in ['golden_opening', 'master_outline', 'batch_outline', 'continue', 'polish', 'review', 'deconstruct']
+        && (!('description' in data) || isBoundedString(data.description, 0, 1000))
+        && isBoundedString(data.content, 1, 12000)
+        && data.variables is list
+        && data.variables.size() <= 16
+        && (!('wordMin' in data) || (data.wordMin is int && data.wordMin >= 100 && data.wordMin <= 20000))
+        && (!('wordMax' in data) || (data.wordMax is int && data.wordMax >= 100 && data.wordMax <= 20000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReferenceBook(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.title, 1, 160)
+        && data.channel in ['男频', '女频', '通用']
+        && isBoundedString(data.genre, 1, 60)
+        && isBoundedString(data.traits, 0, 1200)
+        && isBoundedString(data.excerpt, 0, 8000)
+        && (!('structureTags' in data) || isStringListBounded(data.structureTags, 12))
+        && data.source in ['builtin', 'txt', 'ai', 'manual']
+        && (!('wordCount' in data) || (data.wordCount is int && data.wordCount >= 0))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWritingSkill(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 1, 80)
+        && data.stage in ['worldview', 'outline', 'opening', 'character', 'plot', 'dialogue', 'polish', 'script']
+        && isBoundedString(data.description, 0, 600)
+        && isBoundedString(data.instruction, 1, 4000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. User Profiles
+    match /users/{userId} {
+      allow get: if isVerifiedUser() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().keys().hasAll(['uid', 'theme', 'accent', 'defaultModel', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'theme', 'accent', 'defaultModel', 'agentRouting', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'theme', 'accent', 'defaultModel', 'agentRouting', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Novels & Subcollections
+    match /novels/{novelId} {
+      allow get: if isVerifiedUser() && isValidId(novelId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(novelId)
+        && isValidNovel(incoming())
+        && incoming().keys().hasAll(['ownerId', 'title', 'channel', 'platform', 'genres', 'tags', 'volumes', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly([
+          'ownerId', 'title', 'workMode', 'channel', 'categoryLine', 'genres', 'tags', 'platform',
+          'targetWordCountWan', 'tagline', 'synopsis', 'goldenFinger', 'coreConflict',
+          'worldRules', 'powerHierarchy', 'protagonistProfile', 'styleStandard',
+          'masterOutline', 'fusionCardId', 'volumes', 'totalWords', 'chapterCount',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(novelId)
+        && existing().ownerId == request.auth.uid
+        && isValidNovel(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'workMode', 'channel', 'categoryLine', 'genres', 'tags', 'platform',
+          'targetWordCountWan', 'tagline', 'synopsis', 'goldenFinger', 'coreConflict',
+          'worldRules', 'powerHierarchy', 'protagonistProfile', 'styleStandard',
+          'masterOutline', 'fusionCardId', 'volumes', 'totalWords', 'chapterCount',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() && isValidId(novelId) && existing().ownerId == request.auth.uid;
+
+      match /chapters/{chapterId} {
+        allow get: if isVerifiedUser() && isValidId(novelId) && isValidId(chapterId) && isNovelOwner(novelId);
+        allow list: if isVerifiedUser() && isValidId(novelId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(novelId)
+          && isValidId(chapterId)
+          && isNovelOwner(novelId)
+          && isValidChapter(incoming(), novelId)
+          && incoming().keys().hasAll(['ownerId', 'novelId', 'volumeId', 'chapterNumber', 'title', 'status', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'novelId', 'volumeId', 'chapterNumber', 'title', 'outline', 'content', 'summary', 'status', 'wordCount', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(novelId)
+          && isValidId(chapterId)
+          && isNovelOwner(novelId)
+          && isValidChapter(incoming(), novelId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().novelId == existing().novelId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['volumeId', 'chapterNumber', 'title', 'outline', 'content', 'summary', 'status', 'wordCount', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(novelId) && isValidId(chapterId) && isNovelOwner(novelId);
+      }
+
+      match /bible/{entryId} {
+        allow get: if isVerifiedUser() && isValidId(novelId) && isValidId(entryId) && isNovelOwner(novelId);
+        allow list: if isVerifiedUser() && isValidId(novelId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(novelId)
+          && isValidId(entryId)
+          && isNovelOwner(novelId)
+          && isValidBibleEntry(incoming(), novelId)
+          && incoming().keys().hasAll(['ownerId', 'novelId', 'category', 'name', 'description', 'resolved', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'novelId', 'category', 'name', 'description', 'status', 'firstChapter', 'targetPayoff', 'resolved', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(novelId)
+          && isValidId(entryId)
+          && isNovelOwner(novelId)
+          && isValidBibleEntry(incoming(), novelId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().novelId == existing().novelId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['category', 'name', 'description', 'status', 'firstChapter', 'targetPayoff', 'resolved', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(novelId) && isValidId(entryId) && isNovelOwner(novelId);
+      }
+
+      match /notes/{noteId} {
+        allow get: if isVerifiedUser() && isValidId(novelId) && isValidId(noteId) && isNovelOwner(novelId);
+        allow list: if isVerifiedUser() && isValidId(novelId) && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(novelId)
+          && isValidId(noteId)
+          && isNovelOwner(novelId)
+          && isValidWritingNote(incoming(), novelId)
+          && incoming().keys().hasAll(['ownerId', 'novelId', 'title', 'content', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'novelId', 'title', 'content', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(novelId)
+          && isValidId(noteId)
+          && isNovelOwner(novelId)
+          && isValidWritingNote(incoming(), novelId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().novelId == existing().novelId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'updatedAt']);
+        allow delete: if isVerifiedUser() && isValidId(novelId) && isValidId(noteId) && isNovelOwner(novelId);
+      }
+    }
+
+    // 3. Multi-book Fusion Style Cards
+    match /fusionCards/{cardId} {
+      allow get: if isVerifiedUser() && isValidId(cardId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(cardId)
+        && isValidFusionCard(incoming())
+        && incoming().keys().hasAll(['ownerId', 'name', 'books', 'summary', 'promptDirective', 'bannedCliches', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'books', 'summary', 'pacing', 'sentenceStyle', 'emotionalHook', 'characterTension', 'conflictPattern', 'bannedCliches', 'promptDirective', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(cardId)
+        && existing().ownerId == request.auth.uid
+        && isValidFusionCard(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'books', 'summary', 'pacing', 'sentenceStyle', 'emotionalHook', 'characterTension', 'conflictPattern', 'bannedCliches', 'promptDirective', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(cardId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 4. Custom Prompt Templates
+    match /promptTemplates/{templateId} {
+      allow get: if isVerifiedUser() && isValidId(templateId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(templateId)
+        && isValidPromptTemplate(incoming())
+        && incoming().keys().hasAll(['ownerId', 'name', 'scene', 'content', 'variables', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'scene', 'description', 'content', 'variables', 'wordMin', 'wordMax', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(templateId)
+        && existing().ownerId == request.auth.uid
+        && isValidPromptTemplate(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'scene', 'description', 'content', 'variables', 'wordMin', 'wordMax', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(templateId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 5. Personal Reference Book Cards
+    match /referenceBooks/{refId} {
+      allow get: if isVerifiedUser() && isValidId(refId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(refId)
+        && isValidReferenceBook(incoming())
+        && incoming().keys().hasAll(['ownerId', 'title', 'channel', 'genre', 'traits', 'excerpt', 'source', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'channel', 'genre', 'traits', 'excerpt', 'structureTags', 'source', 'wordCount', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(refId)
+        && existing().ownerId == request.auth.uid
+        && isValidReferenceBook(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'channel', 'genre', 'traits', 'excerpt', 'structureTags', 'source', 'wordCount', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(refId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 6. Custom Writing Skills
+    match /writingSkills/{skillId} {
+      allow get: if isVerifiedUser() && isValidId(skillId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(skillId)
+        && isValidWritingSkill(incoming())
+        && incoming().keys().hasAll(['ownerId', 'name', 'stage', 'description', 'instruction', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'stage', 'description', 'instruction', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(skillId)
+        && existing().ownerId == request.auth.uid
+        && isValidWritingSkill(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'stage', 'description', 'instruction', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(skillId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

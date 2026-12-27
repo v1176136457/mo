@@ -1,0 +1,34 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitAny": true,
+    "strictNullChecks": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": [
+    "src/shared/**/*",
+    "src/services/**/*",
+    "src/hooks/**/*",
+    "src/repositories/**/*",
+    "src/components/studio/**/*",
+    "src/components/polish/**/*",
+    "src/backup.ts",
+    "src/chapterOrder.ts",
+    "src/outlineMatrix.ts",
+    "src/generationTasks.ts",
+    "src/checkpoints.ts",
+    "src/utils.ts",
+    "src/types.ts",
+    "src/localDb.ts",
+    "src/versioning.ts",
+    "src/patchEngine.ts",
+    "src/auditCoverage.ts",
+    "src/consistency.ts",
+    "src/orchestrator.ts",
+    "src/evalBenchmark.ts",
+    "server/**/*",
+    "tests/**/*"
+  ]
+}
